@@ -1,0 +1,34 @@
+default:
+  image: docker:24
+  tags:
+    - docker
+
+variables:
+  DOCKER_BUILDKIT: 1
+  IMAGE_TAG: $CI_REGISTRY_IMAGE/$CI_COMMIT_BRANCH/$CI_PROJECT_NAME:$CI_COMMIT_SHORT_SHA
+
+stages:
+  - test
+  - build
+
+test:
+  stage: test
+  image: golang:1.26
+  script:
+    - test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+    - go vet ./...
+    - go test ./...
+
+build and push:
+  stage: build
+  rules:
+    - if: $CI_COMMIT_BRANCH
+  script:
+    - docker buildx create --use
+    - docker buildx inspect --bootstrap
+
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    # оба тега в одном пути: buildx-пуш в два репозитория реестр GitLab не принимает (blob unknown).
+    # --provenance=false: манифест аттестации может уйти раньше манифеста образа, на который
+    # ссылается, и реестр GitLab отвечает «blob unknown» — сборка падает через раз.
+    - docker buildx build --provenance=false --platform linux/amd64,linux/arm64 -t $IMAGE_TAG -t $CI_REGISTRY_IMAGE/$CI_COMMIT_BRANCH/$CI_PROJECT_NAME:latest . --push

@@ -1,72 +1,63 @@
 [In English](README_en.md)
+
 # Yandex Disk indicator
 
-Приложение-индикатор для системного трея ubuntu отображающее статус синхронизации Yandex Disk: https://yandex.ru/support/yandex-360/customers/disk/desktop/linux/ru/
+Иконка в трее GNOME со статусом синхронизации
+[Яндекс-диска для Linux](https://yandex.ru/support/yandex-360/customers/disk/desktop/linux/ru/).
 
-Оригинал этого репозитория: [gitlab.uscr.ru/yadiskindicator](https://gitlab.uscr.ru/public-projects/yadiskindicator)
+![Иконки](icons/preview.png)
 
-## Оглавление
-- [Связаться с автором](#контакты)
-- [Сборка](#сборка)
-- [Запуск](#запуск)
-- [Настройка и просмотр статуса синхронизации](#настройка-и-просмотр-статуса-синхронизации)
-    - [Иконки индикатора](#иконки-индикатора)
-- [Принцип работы](#принцип-работы)
+Слева направо: синхронизировано; синхронизация или индексация; ошибка; клиент не
+отвечает или статус неизвестен.
 
-# Контакты
+## Меню
+
+    Ошибка синхронизации
+    Ошибка: server failure
+    Файл: concepts.py (3D/Модели/Юсичай/Лоток для пакетиков)   ← клик: показать в папке
+    ───
+    Занято 517.09 GB из 1.26 TB
+    Свободно 776.91 GB
+    ───
+    Последние файлы ▸                                          ← клик: открыть файл
+    ───
+    Выход
+
+При переходе в ошибку приходит уведомление — одно на каждую новую ошибку: при
+ошибке клиент раз в пару минут уходит в `busy` и возвращается в `error`, поэтому
+ошибка считается снятой только после `idle`.
+
+## Как работает
+
+- Статус — из `<каталог диска>/.sync/status`, его клиент переписывает при
+  каждой смене состояния. Файл проверяется раз в 2 секунды без запуска процессов.
+- Подробности — `yandex-disk status`: при каждой смене статуса и раз в
+  `-interval` (30 с).
+
+## Параметры
+
+    yadiskindicator [-dir ~/Yandex-disk] [-cmd yandex-disk] [-interval 30s]
+
+`-cmd` — команда клиента, к ней дописывается `status`. Если клиент работает в
+докере ([yadiskdocker](https://gitlab.uscr.ru/public-projects/yadiskdocker)),
+это обёртка с `docker exec`: роль `yandex-disk` кладёт её в `/usr/bin/yandex-disk`.
+
+## Сборка и установка
+
+Статический бинарник без cgo: трей работает через D-Bus (StatusNotifierItem +
+dbusmenu, библиотека `fyne.io/systray`). В Ubuntu нужно расширение
+`ubuntu-appindicators@ubuntu.com` (стоит по умолчанию).
+
+    go test ./...
+    CGO_ENABLED=0 go build -o .build/yadiskindicator .
+
+CI собирает образ `FROM scratch` с одним `/yadiskindicator` (amd64 и arm64) с
+тегом из короткого sha коммита. На машины его ставит роль ansible `tray_apps`:
+достаёт бинарник из образа и запускает юнитом `systemd --user` в графической
+сессии.
+
+Иконки — `icons/*.svg`, PNG и превью перерисовывает `icons/render.sh`.
+
+## Контакты
 
 Telegram [UsCr0](https://t.me/UsCr0)
-
-# Сборка
-
-    mkdir ~/venv && python3 -m venv ~/venv/yadiskindicator
-    source ~/venv/yadiskindicator/bin/activate
-    pip install -r requirements.txt
-    # Собираем "бинарник"
-    # Готовый файл будет лежать в dist/indicator
-    pyinstaller --onefile \
-        --add-data "error.png:error.png" \
-        --add-data "notavail.png:notavail.png" \
-        --add-data "ok.png:ok.png" \
-        --add-data "sync.png:sync.png" \
-        --paths "~/venv/yadiskindicator/lib/python<VERSION>/site-packages" \
-        indicator.py \
-        --workpath .
-    sudo cp ~/venv/yadiskindicator/dist/indicator /usr/local/bin/YaDiskIndicator
-
-# Запуск
-
-    /usr/local/bin/YaDiskIndicator
-
-# Настройка и просмотр статуса синхронизации
-
-При нажатии правой кнопкой на иконку в трее отображается расширенная информация. Для настроек индикатора нужно войти в "Настройки". 
-
-![Menu](images/menu.png)
-
-Доступно 3 параметра для настройки:
-
-- Путь к бинарному файлу Yandex-disk (по умолчанию /usr/bin/yandex-disk status)
-    - Команда для отображения статуса синхронизации
-- Путь к каталогу с данными (по умолчанию ~/Yandex-disk)
-    - Каталог с синхронизированными файлами
-- Частота опроса демона (секунд) (по умолчанию 30)
-    - Частота в секундах, с которой будет опрашиваться статус демона
-
-Настройки сохраняются в ~/.config/yadiskindicator.yaml
-
-![Settings](images/settings.png)
-
-## Иконки индикатора
-
-Файлы синхронизированы: ![ok](ok.png)
-
-Синхронизация или индексация: ![sync](sync.png)
-
-Зарезервировано (пока не используется): ![error](error.png)
-
-Иконка по умолчанию. Отображается в любой непонятной ситуации: ![notavai](notavail.png)
-
-# Принцип работы
-
-Через заданный в настройках интервал вызывается команда для получения статуса диска. Текстовый вывод парсится, в зависимости от статуса меняется иконка индикатора.

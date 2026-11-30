@@ -1,76 +1,45 @@
-> **Note**: This document is an automatic translation from Russian using ChatGPT. 
+[По-русски](README.md)
 
-[На русском](README.md)
+# Yandex Disk indicator
 
-# Yandex Disk Indicator
+A GNOME tray icon showing the sync status of the
+[Yandex Disk Linux client](https://yandex.ru/support/yandex-360/customers/disk/desktop/linux/ru/).
 
-- [Contacts](#contacts)
-- [Building](#building)
-- [Launching](#launching)
-- [Configuration and Status Monitoring](#configuration-and-status-monitoring)
-    - [Indicator Icons](#indicator-icons)
-- [How It Works](#how-it-works)
+![Icons](icons/preview.png)
 
-# Description
+Left to right: synced; syncing or indexing; error; client not responding or
+unknown status.
 
-A system tray indicator application for Ubuntu showing the synchronization status of Yandex Disk: https://yandex.ru/support/yandex-360/customers/disk/desktop/linux/en/
+The menu shows the status, the error text and the file it happened on (click
+to show it in the file manager), used and free space, and the last synced
+files (click to open). A desktop notification is sent once per new error.
 
-Original repository: [gitlab.uscr.ru/yadiskindicator](https://gitlab.uscr.ru/public-projects/yadiskindicator)
+## How it works
 
-# Contacts
+- The status is read from `<disk dir>/.sync/status`, which the client rewrites
+  on every state change (checked every 2 seconds, no processes spawned).
+- Details come from `yandex-disk status` on every status change and every
+  `-interval` (30 s).
+
+## Usage
+
+    yadiskindicator [-dir ~/Yandex-disk] [-cmd yandex-disk] [-interval 30s]
+
+`-cmd` is the client command, `status` is appended to it. For a client running
+in Docker it is a `docker exec` wrapper.
+
+## Build
+
+A static Go binary without cgo: the tray icon talks D-Bus directly
+(StatusNotifierItem + dbusmenu via `fyne.io/systray`). On Ubuntu the
+`ubuntu-appindicators@ubuntu.com` extension is required (installed by default).
+
+    go test ./...
+    CGO_ENABLED=0 go build -o .build/yadiskindicator .
+
+CI builds a `FROM scratch` image containing just `/yadiskindicator` (amd64 and
+arm64), tagged with the short commit sha.
+
+## Contact
 
 Telegram [UsCr0](https://t.me/UsCr0)
-
-# Building
-
-    python3 -m venv venv
-    source venv/bin/activate
-    pip install -r requirements.txt
-    # Build the binary
-    # The final file will be located in dist/indicator
-    pyinstaller --onefile \
-        --add-data "error.png:error.png" \
-        --add-data "notavail.png:notavail.png" \
-        --add-data "ok.png:ok.png" \
-        --add-data "sync.png:sync.png" \
-        indicator.py \
-        --workpath .
-    sudo cp dist/indicator /usr/local/bin/YaDiskIndicator
-
-# Launching
-
-    /usr/local/bin/YaDiskIndicator
-
-# Configuration and Status Monitoring
-
-Right-clicking on the tray icon displays extended information. To configure the indicator, go to "Settings."
-
-![Menu](images/menu.png)
-
-Three parameters are available for configuration:
-
-- Path to the Yandex-disk binary (default: /usr/bin/yandex-disk status)
-    - Command to display the synchronization status
-- Path to the data directory (default: ~/Yandex-disk)
-    - Directory containing synchronized files
-- Daemon polling frequency (seconds) (default: 30)
-    - Frequency in seconds to query the daemon status
-
-Settings are saved in ~/.config/yadiskindicator.yaml
-
-![Settings](images/settings.png)
-
-## Indicator Icons
-
-Files synchronized: ![ok](ok.png)
-
-Synchronization or indexing: ![sync](sync.png)
-
-Reserved (not using in this release): ![error](error.png)
-
-Default icon. Shown in case of any unexpected situation: ![notavai](notavail.png)
-
-
-# How It Works
-
-At the specified interval, a command is executed to get the disk status. The text output is parsed, and the indicator icon changes according to the status.
